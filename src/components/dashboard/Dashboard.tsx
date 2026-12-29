@@ -1,0 +1,621 @@
+"use client";
+
+import { useState } from "react";
+
+import {
+  Search,
+  Building2,
+  TrendingUp,
+  Bookmark,
+  Sparkles,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+
+import Header from "./Header";
+import StrategySelector from "./StrategySelector";
+import PropertyCard from "./PropertyCard";
+
+import properties from "../../../data/properties.json";
+
+import type {
+  Property,
+  InvestmentStrategy,
+} from "@/types/property";
+
+import {
+  rankProperties,
+} from "@/lib/ranking";
+
+import {
+  calculateFlip,
+  calculateRental,
+} from "@/lib/calculations";
+
+import {
+  formatCurrency,
+  formatPercent,
+} from "@/lib/formatters";
+
+export default function Dashboard() {
+  const [strategy, setStrategy] =
+    useState<InvestmentStrategy>("flip");
+
+  const [search, setSearch] = useState("");
+  const [city, setCity] = useState("All cities");
+  const [maxPrice, setMaxPrice] = useState("");
+
+  const [shortlist, setShortlist] =
+    useState<string[]>([]);
+
+  const [showShortlist, setShowShortlist] =
+    useState(false);
+
+  const [selectedProperty, setSelectedProperty] =
+    useState<Property | null>(null);
+
+  const [showGuide, setShowGuide] = useState(false);
+
+  const [message, setMessage] = useState("");
+
+  const cities = [
+    ...new Set(properties.map((property) => property.city)),
+  ].sort();
+
+  const filteredProperties = properties.filter((property) => {
+    const query = search.toLowerCase().trim();
+
+    const matchesSearch =
+      property.address.toLowerCase().includes(query) ||
+      property.city.toLowerCase().includes(query) ||
+      String(property.zip).includes(query);
+
+    const matchesCity =
+      city === "All cities" || property.city === city;
+
+    const matchesPrice =
+      !maxPrice || property.list_price <= Number(maxPrice);
+
+    return matchesSearch && matchesCity && matchesPrice;
+  });
+
+  const ranked = rankProperties(
+    filteredProperties,
+    strategy
+  );
+
+  const recommended = ranked.slice(0, 3);
+
+  const displayedProperties = showShortlist
+    ? properties.filter((property) =>
+        shortlist.includes(property.id)
+      )
+    : filteredProperties;
+
+  function toggleShortlist(id: string) {
+    if (shortlist.includes(id)) {
+      setShortlist(shortlist.filter((item) => item !== id));
+      setMessage("Property removed from shortlist.");
+      return;
+    }
+
+    if (shortlist.length >= 3) {
+      setMessage(
+        "Your shortlist is full. Remove a property to add another."
+      );
+      return;
+    }
+
+    setShortlist([...shortlist, id]);
+    setMessage("Property added to shortlist.");
+  }
+
+  function resetFilters() {
+    setSearch("");
+    setCity("All cities");
+    setMaxPrice("");
+  }
+
+  const flip = selectedProperty
+    ? calculateFlip(selectedProperty)
+    : null;
+
+  const rental = selectedProperty
+    ? calculateRental(selectedProperty)
+    : null;
+
+  return (
+    <div className="min-h-screen bg-[#F5F7FA]">
+      <Header
+        shortlistCount={shortlist.length}
+        onShortlistClick={() => setShowShortlist(true)}
+        onDiscoverClick={() => {
+          setShowShortlist(false);
+          resetFilters();
+        }}
+        onGuideClick={() => setShowGuide(true)}
+      />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+
+        {/* Welcome section */}
+
+        <section className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">
+              Investment workspace
+            </p>
+
+            <h1 className="text-3xl font-bold tracking-tight text-[#102A43] sm:text-4xl">
+              {showShortlist
+                ? "Your shortlist"
+                : "Welcome back, Maya."}
+            </h1>
+
+            <p className="mt-2 text-sm text-slate-500 sm:text-base">
+              {showShortlist
+                ? "Review your selected investment opportunities."
+                : "Find the three deals worth a closer look."}
+            </p>
+          </div>
+
+          <StrategySelector
+            strategy={strategy}
+            onChange={setStrategy}
+          />
+        </section>
+
+        {/* Summary cards */}
+
+        <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
+              <Building2 size={24} />
+            </div>
+
+            <div>
+              <p className="text-sm text-slate-500">
+                Matching listings
+              </p>
+
+              <p className="text-2xl font-bold text-[#102A43]">
+                {filteredProperties.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
+              <TrendingUp size={24} />
+            </div>
+
+            <div>
+              <p className="text-sm text-slate-500">
+                Eligible opportunities
+              </p>
+
+              <p className="text-2xl font-bold text-[#102A43]">
+                {ranked.length}
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowShortlist(true)}
+            className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left hover:border-emerald-500"
+          >
+            <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
+              <Bookmark size={24} />
+            </div>
+
+            <div>
+              <p className="text-sm text-slate-500">
+                Shortlisted
+              </p>
+
+              <p className="text-2xl font-bold text-[#102A43]">
+                {shortlist.length}
+                <span className="text-base text-slate-400">
+                  {" "}/ 3
+                </span>
+              </p>
+            </div>
+          </button>
+        </section>
+
+        {/* Search and filters */}
+
+        {!showShortlist && (
+          <section className="mt-8 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[2fr_1fr_1fr_auto]">
+            <div className="relative">
+              <Search
+                size={18}
+                className="absolute left-3 top-3.5 text-slate-400"
+              />
+
+              <input
+                aria-label="Search properties"
+                placeholder="Search address, city or ZIP..."
+                value={search}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
+                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <select
+              aria-label="Filter by city"
+              value={city}
+              onChange={(event) =>
+                setCity(event.target.value)
+              }
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
+            >
+              <option>All cities</option>
+
+              {cities.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+
+            <input
+              aria-label="Maximum purchase price"
+              type="number"
+              min="0"
+              placeholder="Max price ($)"
+              value={maxPrice}
+              onChange={(event) =>
+                setMaxPrice(event.target.value)
+              }
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"
+            />
+
+            <button
+              onClick={resetFilters}
+              className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-200"
+            >
+              <SlidersHorizontal size={16} />
+              Reset
+            </button>
+          </section>
+        )}
+
+        {/* Notification */}
+
+        {message && (
+          <div
+            role="status"
+            className="mt-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
+            {message}
+
+            <button
+              aria-label="Dismiss notification"
+              onClick={() => setMessage("")}
+            >
+              <X size={17} />
+            </button>
+          </div>
+        )}
+
+        {/* Recommendations */}
+
+        {!showShortlist && (
+          <section className="mt-10">
+            <div className="flex items-center gap-2">
+              <Sparkles
+                size={23}
+                className="text-emerald-700"
+              />
+
+              <h2 className="text-2xl font-bold tracking-tight text-[#102A43]">
+                Top opportunities
+              </h2>
+            </div>
+
+            <p className="mt-2 text-sm text-slate-500">
+              {strategy === "flip"
+                ? "Ranked by estimated ROI, then projected profit."
+                : "Ranked by yield on cost, then annual operating income."}
+            </p>
+
+            <div className="mt-5 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {recommended.map((item, index) => (
+                <PropertyCard
+                  key={item.property.id}
+                  property={item.property}
+                  strategy={strategy}
+                  rank={index + 1}
+                  isSaved={shortlist.includes(
+                    item.property.id
+                  )}
+                  onSave={() =>
+                    toggleShortlist(item.property.id)
+                  }
+                  onView={() =>
+                    setSelectedProperty(item.property)
+                  }
+                />
+              ))}
+            </div>
+
+            {recommended.length === 0 && (
+              <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
+                No eligible opportunities match your criteria.
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Complete inventory */}
+
+        <section className="mt-12">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-bold tracking-tight text-[#102A43]">
+              {showShortlist
+                ? "Saved properties"
+                : "Explore all properties"}
+            </h2>
+
+            <span className="text-sm text-slate-500">
+              {displayedProperties.length} properties
+            </span>
+          </div>
+
+          {showShortlist && (
+            <button
+              onClick={() => setShowShortlist(false)}
+              className="mt-4 text-sm font-semibold text-emerald-700"
+            >
+              ← Back to Discover
+            </button>
+          )}
+
+          <div className="mt-5 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {displayedProperties.map((property) => (
+              <PropertyCard
+                key={property.id}
+                property={property}
+                strategy={strategy}
+                isSaved={shortlist.includes(property.id)}
+                onSave={() => toggleShortlist(property.id)}
+                onView={() => setSelectedProperty(property)}
+              />
+            ))}
+          </div>
+
+          {displayedProperties.length === 0 && (
+            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500">
+              {showShortlist
+                ? "Save up to three properties to compare them."
+                : "No properties found. Try changing your filters."}
+            </div>
+          )}
+        </section>
+
+        <footer className="mt-16 border-t border-slate-200 py-8 text-center text-xs text-slate-500">
+          DealLens · Synthetic property data · Illustrative
+          financial estimates
+        </footer>
+      </main>
+
+      {/* Initial property analysis */}
+
+      {selectedProperty && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Property analysis"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold text-[#102A43]">
+                  {selectedProperty.address}
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  {selectedProperty.city},{" "}
+                  {selectedProperty.state}
+                </p>
+              </div>
+
+              <button
+                aria-label="Close property analysis"
+                onClick={() => setSelectedProperty(null)}
+                className="rounded-lg bg-slate-100 p-2"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="mt-6 space-y-4 text-sm">
+              <div className="flex justify-between">
+                <span>Purchase price</span>
+                <strong>
+                  {formatCurrency(selectedProperty.list_price)}
+                </strong>
+              </div>
+
+              {strategy === "flip" && flip && (
+                <>
+                  <div className="flex justify-between">
+                    <span>Estimated resale value</span>
+                    <strong>{formatCurrency(flip.arv)}</strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Estimated repairs</span>
+                    <strong>
+                      {formatCurrency(flip.adjustedRepairs)}
+                    </strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Gross spread</span>
+                    <strong>
+                      {formatCurrency(flip.grossSpread)}
+                    </strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Selling expenses</span>
+                    <strong>
+                      {formatCurrency(flip.sellingCosts)}
+                    </strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Closing costs</span>
+                    <strong>
+                      {formatCurrency(flip.closingCosts)}
+                    </strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Holding expenses</span>
+                    <strong>
+                      {formatCurrency(flip.holdingCosts)}
+                    </strong>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p>Estimated profit</p>
+
+                    <p className="mt-1 text-3xl font-bold">
+                      {formatCurrency(flip.netProfit)}
+                    </p>
+
+                    <p className="mt-2 font-semibold">
+                      {formatPercent(flip.roi)} ROI
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {strategy === "rental" && rental && (
+                <>
+                  <div className="flex justify-between">
+                    <span>Annual rent</span>
+                    <strong>
+                      {formatCurrency(rental.annualRent)}
+                    </strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Vacancy allowance</span>
+                    <strong>
+                      {formatCurrency(rental.vacancyLoss)}
+                    </strong>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <span>Operating expenses</span>
+                    <strong>
+                      {formatCurrency(rental.operatingExpenses)}
+                    </strong>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <p>Annual net operating income</p>
+
+                    <p className="mt-1 text-3xl font-bold">
+                      {formatCurrency(rental.noi)}
+                    </p>
+
+                    <p className="mt-2 font-semibold">
+                      {formatPercent(rental.yieldOnCost)}
+                      {" "}yield on cost
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {((strategy === "flip" && !flip) ||
+                (strategy === "rental" && !rental)) && (
+                <p className="rounded-lg bg-amber-50 p-4 text-amber-800">
+                  Insufficient financial data for this strategy.
+                </p>
+              )}
+
+              <p className="text-xs leading-5 text-slate-500">
+                Assumes a cash purchase and 2% closing costs.
+                Flip estimates include 6% selling expenses and
+                six months of holding costs at $500 per month.
+                Rental estimates assume 5% vacancy and 35%
+                operating expenses on effective income.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Initial investment guide */}
+
+      {showGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Investment guide"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-bold">
+                Investment Guide
+              </h2>
+
+              <button
+                aria-label="Close investment guide"
+                onClick={() => setShowGuide(false)}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <div className="mt-6 space-y-5 text-sm leading-6 text-slate-600">
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Fix & Flip
+                </h3>
+                Purchase, renovate and resell a property.
+                DealLens ranks eligible listings by estimated
+                project ROI.
+              </div>
+
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Buy & Hold
+                </h3>
+                Purchase a property to generate recurring
+                rental income. Listings are ranked by annual
+                net operating income divided by modeled
+                acquisition and renovation costs.
+              </div>
+
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Gross spread vs. estimated profit
+                </h3>
+                Gross spread subtracts purchase and renovation
+                costs from resale value. Estimated profit also
+                deducts selling, closing and holding expenses.
+              </div>
+
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Recommendation eligibility
+                </h3>
+                Only new and active properties with sufficient
+                financial data and positive modeled returns are
+                recommended.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
