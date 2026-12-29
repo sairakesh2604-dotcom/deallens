@@ -77,6 +77,7 @@ export default function PropertyCard({
             src={`/images/house-${imageNumber}.jpg`}
             alt="Illustrative residential property"
             fill
+            loading={rank ? "eager" : "lazy"}
             sizes="(max-width: 768px) 100vw, 33vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
             onError={() => setImageError(true)}

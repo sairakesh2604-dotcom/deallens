@@ -207,3 +207,75 @@ describe("Official dataset verification", () => {
     });
   });
 });
+describe("Investment stress scenarios", () => {
+  it("calculates combined repair and resale changes", () => {
+    const result = calculateFlip(
+      {
+        ...property,
+        arv_estimate: 228600,
+      },
+      {
+        ...DEFAULT_ASSUMPTIONS,
+        repairIncreasePercent: 20,
+      }
+    );
+
+    expect(result?.adjustedRepairs).toBe(30000);
+
+    expect(result?.sellingCosts)
+      .toBeCloseTo(13716, 2);
+
+    expect(result?.totalInvestment)
+      .toBeCloseTo(192120, 2);
+
+    expect(result?.netProfit)
+      .toBeCloseTo(22764, 2);
+
+    expect(result?.roi)
+      .toBeCloseTo(11.85, 2);
+  });
+
+  it("identifies losses under a severe resale decline", () => {
+    const result = calculateFlip(
+      {
+        ...property,
+        arv_estimate: 177800,
+      },
+      {
+        ...DEFAULT_ASSUMPTIONS,
+        repairIncreasePercent: 20,
+      }
+    );
+
+    expect(result?.netProfit)
+      .toBeCloseTo(-24988, 2);
+
+    expect(result?.roi).toBeLessThan(0);
+  });
+
+  it("keeps NOI unchanged when only repairs increase", () => {
+    const original = calculateRental(property);
+
+    const stressed = calculateRental(property, {
+      ...DEFAULT_ASSUMPTIONS,
+      repairIncreasePercent: 20,
+    });
+
+    expect(stressed?.noi).toBe(original?.noi);
+
+    expect(stressed?.yieldOnCost)
+      .toBeLessThan(original!.yieldOnCost);
+  });
+
+  it("reduces NOI when monthly rent decreases by 10%", () => {
+    const result = calculateRental({
+      ...property,
+      rent_estimate_monthly: 2394,
+    });
+
+    expect(result?.annualRent).toBe(28728);
+
+    expect(result?.noi)
+      .toBeCloseTo(17739.54, 2);
+  });
+});

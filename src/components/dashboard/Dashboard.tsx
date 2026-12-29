@@ -16,6 +16,7 @@ import Header from "./Header";
 import StrategySelector from "./StrategySelector";
 import PropertyCard from "./PropertyCard";
 import StressTest from "@/components/property/StressTest";
+import ComparisonTable from "@/components/comparison/ComparisonTable";
 import properties from "../../../data/properties.json";
 
 import type {
@@ -140,7 +141,9 @@ useEffect(() => {
         shortlist.includes(property.id)
       )
     : filteredProperties;
-
+  const summaryRanked = showShortlist
+  ? rankProperties(displayedProperties, strategy)
+  : ranked;
  async function toggleShortlist(id: string) {
   if (
     shortlistLoading ||
@@ -257,11 +260,11 @@ useEffect(() => {
 
             <div>
               <p className="text-sm text-slate-500">
-                Matching listings
+                {showShortlist ? "Saved listings" : "Matching listings"}
               </p>
 
               <p className="text-2xl font-bold text-[#102A43]">
-                {filteredProperties.length}
+                {displayedProperties.length}
               </p>
             </div>
           </div>
@@ -277,7 +280,7 @@ useEffect(() => {
               </p>
 
               <p className="text-2xl font-bold text-[#102A43]">
-                {ranked.length}
+                {summaryRanked.length}
               </p>
             </div>
           </div>
@@ -441,7 +444,36 @@ useEffect(() => {
             )}
           </section>
         )}
+        {/* Shortlisted investment comparison */}
 
+{showShortlist && displayedProperties.length >= 2 && (
+  <ComparisonTable
+    properties={displayedProperties}
+    strategy={strategy}
+    onView={setSelectedProperty}
+  />
+)}
+
+{showShortlist && displayedProperties.length === 1 && (
+  <div className="mt-8 rounded-xl border border-blue-200 bg-blue-50 p-5">
+    <h3 className="font-semibold text-blue-900">
+      Ready to compare?
+    </h3>
+
+    <p className="mt-1 text-sm text-blue-700">
+      Save at least one more property to compare
+      investment returns side by side.
+    </p>
+
+    <button
+      type="button"
+      onClick={() => setShowShortlist(false)}
+      className="mt-4 rounded-lg bg-[#102A43] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1c4265]"
+    >
+      Discover more properties
+    </button>
+  </div>
+)}
         {/* Complete inventory */}
 
         <section className="mt-12">
