@@ -15,7 +15,7 @@ import {
 import Header from "./Header";
 import StrategySelector from "./StrategySelector";
 import PropertyCard from "./PropertyCard";
-
+import StressTest from "@/components/property/StressTest";
 import properties from "../../../data/properties.json";
 
 import type {
@@ -502,7 +502,7 @@ useEffect(() => {
             role="dialog"
             aria-modal="true"
             aria-label="Property analysis"
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -641,6 +641,11 @@ useEffect(() => {
                 Rental estimates assume 5% vacancy and 35%
                 operating expenses on effective income.
               </p>
+              <StressTest
+  key={`${selectedProperty.id}-${strategy}`}
+  property={selectedProperty}
+  strategy={strategy}
+/>
             </div>
           </div>
         </div>
