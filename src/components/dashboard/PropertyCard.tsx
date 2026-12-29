@@ -21,6 +21,7 @@ import type {
 import {
   calculateFlip,
   calculateRental,
+  DEFAULT_ASSUMPTIONS,
 } from "@/lib/calculations";
 
 import {
@@ -52,6 +53,20 @@ export default function PropertyCard({
   const rental = calculateRental(property);
 
   const isFlip = strategy === "flip";
+  const stressedAssumptions = {
+  ...DEFAULT_ASSUMPTIONS,
+  repairIncreasePercent: 20,
+};
+
+const stressedFlip = calculateFlip(
+  property,
+  stressedAssumptions
+);
+
+const stressedRental = calculateRental(
+  property,
+  stressedAssumptions
+);
 
   const returnValue = isFlip
     ? flip?.roi
@@ -216,8 +231,31 @@ export default function PropertyCard({
           </span>
         </div>
 
-        <button
-          onClick={onView}
+{rank && (
+  <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3.5">
+    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+      Why this deal?
+    </h4>
+
+    <p className="mt-2 text-xs leading-5 text-emerald-900">
+      {isFlip && flip && stressedFlip
+        ? `Ranked #${rank} with ${formatPercent(
+            flip.roi
+          )} estimated ROI. With a 20% repair overrun, projected profit is ${formatCurrency(
+            stressedFlip.netProfit
+          )}.`
+        : !isFlip && rental && stressedRental
+        ? `Ranked #${rank} with ${formatPercent(
+            rental.yieldOnCost
+          )} yield on cost. With a 20% repair overrun, estimated yield is ${formatPercent(
+            stressedRental.yieldOnCost
+          )}.`
+        : "Review the financial breakdown for details."}
+    </p>
+  </div>
+)}
+<button
+         onClick={onView}
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-[#102A43] hover:border-[#102A43] hover:bg-[#102A43] hover:text-white"
         >
           View analysis

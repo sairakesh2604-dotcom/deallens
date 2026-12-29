@@ -14,6 +14,7 @@ import {
 
 import Header from "./Header";
 import StrategySelector from "./StrategySelector";
+import InvestmentGuide from "./InvestmentGuide";
 import PropertyCard from "./PropertyCard";
 import StressTest from "@/components/property/StressTest";
 import ComparisonTable from "@/components/comparison/ComparisonTable";
@@ -50,6 +51,20 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("All cities");
   const [maxPrice, setMaxPrice] = useState("");
+  const [propertyType, setPropertyType] =
+  useState("All types");
+
+const [minReturn, setMinReturn] =
+  useState("");
+
+const [sortBy, setSortBy] =
+  useState("default");
+
+const propertyTypes = [
+  ...new Set(
+    properties.map((property) => property.property_type)
+  ),
+].sort();
 
   const [shortlist, setShortlist] =
     useState<string[]>([]);
@@ -126,7 +141,27 @@ useEffect(() => {
     const matchesPrice =
       !maxPrice || property.list_price <= Number(maxPrice);
 
-    return matchesSearch && matchesCity && matchesPrice;
+   const matchesType =
+  propertyType === "All types" ||
+  property.property_type === propertyType;
+
+const investmentReturn =
+  strategy === "flip"
+    ? calculateFlip(property)?.roi
+    : calculateRental(property)?.yieldOnCost;
+
+const matchesReturn =
+  minReturn === "" ||
+  (investmentReturn !== undefined &&
+    investmentReturn >= Number(minReturn));
+
+return (
+  matchesSearch &&
+  matchesCity &&
+  matchesPrice &&
+  matchesType &&
+  matchesReturn
+);
   });
 
   const ranked = rankProperties(
@@ -136,11 +171,60 @@ useEffect(() => {
 
   const recommended = ranked.slice(0, 3);
 
-  const displayedProperties = showShortlist
-    ? properties.filter((property) =>
-        shortlist.includes(property.id)
-      )
-    : filteredProperties;
+  const sortedProperties = [...filteredProperties];
+
+function getReturn(property: Property) {
+  return strategy === "flip"
+    ? calculateFlip(property)?.roi
+    : calculateRental(property)?.yieldOnCost;
+}
+
+function getIncome(property: Property) {
+  return strategy === "flip"
+    ? calculateFlip(property)?.netProfit
+    : calculateRental(property)?.noi;
+}
+
+if (sortBy === "return") {
+  sortedProperties.sort(
+    (a, b) =>
+      (getReturn(b) ?? -Infinity) -
+        (getReturn(a) ?? -Infinity) ||
+      a.id.localeCompare(b.id)
+  );
+}
+
+if (sortBy === "income") {
+  sortedProperties.sort(
+    (a, b) =>
+      (getIncome(b) ?? -Infinity) -
+        (getIncome(a) ?? -Infinity) ||
+      a.id.localeCompare(b.id)
+  );
+}
+
+if (sortBy === "price") {
+  sortedProperties.sort(
+    (a, b) =>
+      a.list_price - b.list_price ||
+      a.id.localeCompare(b.id)
+  );
+}
+
+if (sortBy === "repairs") {
+  sortedProperties.sort(
+    (a, b) =>
+      (a.repair_estimate ?? Infinity) -
+        (b.repair_estimate ?? Infinity) ||
+      a.id.localeCompare(b.id)
+  );
+}
+
+const displayedProperties = showShortlist
+  ? properties.filter((property) =>
+      shortlist.includes(property.id)
+    )
+  : sortedProperties;
   const summaryRanked = showShortlist
   ? rankProperties(displayedProperties, strategy)
   : ranked;
@@ -196,11 +280,13 @@ useEffect(() => {
 }
 
   function resetFilters() {
-    setSearch("");
-    setCity("All cities");
-    setMaxPrice("");
-  }
-
+  setSearch("");
+  setCity("All cities");
+  setMaxPrice("");
+  setPropertyType("All types");
+  setMinReturn("");
+  setSortBy("default");
+}
   const flip = selectedProperty
     ? calculateFlip(selectedProperty)
     : null;
@@ -244,22 +330,27 @@ useEffect(() => {
             </p>
           </div>
 
-          <StrategySelector
-            strategy={strategy}
-            onChange={setStrategy}
-          />
+         <StrategySelector
+  strategy={strategy}
+  onChange={(nextStrategy) => {
+    if (nextStrategy !== strategy) {
+      setStrategy(nextStrategy);
+      setMinReturn("");
+    }
+  }}
+/>
         </section>
 
         {/* Summary cards */}
 
-        <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <section className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
+          <div className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center sm:flex-row sm:justify-start sm:gap-4 sm:p-5 sm:text-left">
             <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
               <Building2 size={24} />
             </div>
 
             <div>
-              <p className="text-sm text-slate-500">
+              <p className="text-[11px] leading-4 text-slate-500 sm:text-sm">
                 {showShortlist ? "Saved listings" : "Matching listings"}
               </p>
 
@@ -344,17 +435,23 @@ useEffect(() => {
               ))}
             </select>
 
-            <input
-              aria-label="Maximum purchase price"
-              type="number"
-              min="0"
-              placeholder="Max price ($)"
-              value={maxPrice}
-              onChange={(event) =>
-                setMaxPrice(event.target.value)
-              }
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"
-            />
+           <input
+  aria-label="Maximum purchase price, up to seven digits"
+  type="text"
+  inputMode="numeric"
+  pattern="[0-9]{0,7}"
+  placeholder="Max price ($)"
+  title="Enter a maximum price of up to $9,999,999"
+  value={maxPrice}
+  onChange={(event) => {
+    const value = event.target.value;
+
+    if (/^[0-9]{0,7}$/.test(value)) {
+      setMaxPrice(value);
+    }
+  }}
+  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500"
+/>
 
             <button
               onClick={resetFilters}
@@ -365,7 +462,110 @@ useEffect(() => {
             </button>
           </section>
         )}
+        {/* Advanced investment filters */}
 
+{!showShortlist && (
+  <div className="mt-3 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
+
+    <div>
+      <label
+        htmlFor="property-type"
+        className="mb-2 block text-xs font-semibold text-slate-600"
+      >
+        Property type
+      </label>
+
+      <select
+        id="property-type"
+        value={propertyType}
+        onChange={(event) =>
+          setPropertyType(event.target.value)
+        }
+        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700"
+      >
+        <option value="All types">All types</option>
+
+        {propertyTypes.map((type) => (
+          <option key={type} value={type}>
+            {type}
+          </option>
+        ))}
+      </select>
+    </div>
+
+    <div>
+      <label
+        htmlFor="minimum-return"
+        className="mb-2 block text-xs font-semibold text-slate-600"
+      >
+        {strategy === "flip"
+          ? "Minimum ROI (%)"
+          : "Minimum yield on cost (%)"}
+      </label>
+
+      <input
+        id="minimum-return"
+        type="text"
+        inputMode="decimal"
+        placeholder="e.g. 10"
+        value={minReturn}
+        onChange={(event) => {
+          const value = event.target.value;
+
+          if (
+            value === "" ||
+            /^\d{1,3}(\.\d{0,2})?$/.test(value)
+          ) {
+            setMinReturn(value);
+          }
+        }}
+        className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500"
+      />
+    </div>
+
+    <div>
+      <label
+        htmlFor="sort-properties"
+        className="mb-2 block text-xs font-semibold text-slate-600"
+      >
+        Sort inventory by
+      </label>
+
+      <select
+        id="sort-properties"
+        value={sortBy}
+        onChange={(event) =>
+          setSortBy(event.target.value)
+        }
+        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700"
+      >
+        <option value="default">
+          Default order
+        </option>
+
+        <option value="return">
+          {strategy === "flip"
+            ? "Highest ROI"
+            : "Highest yield"}
+        </option>
+
+        <option value="income">
+          {strategy === "flip"
+            ? "Highest estimated profit"
+            : "Highest annual NOI"}
+        </option>
+
+        <option value="price">
+          Lowest purchase price
+        </option>
+
+        <option value="repairs">
+          Lowest repair cost
+        </option>
+      </select>
+    </div>
+  </div>
+)}
         {/* Notification */}
         {(shortlistLoading || isSaving) && (
   <div
@@ -685,68 +885,13 @@ useEffect(() => {
 
       {/* Initial investment guide */}
 
-      {showGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Investment guide"
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">
-                Investment Guide
-              </h2>
+      {/* Investment Guide */}
 
-              <button
-                aria-label="Close investment guide"
-                onClick={() => setShowGuide(false)}
-              >
-                <X size={22} />
-              </button>
-            </div>
-
-            <div className="mt-6 space-y-5 text-sm leading-6 text-slate-600">
-              <div>
-                <h3 className="font-bold text-slate-900">
-                  Fix & Flip
-                </h3>
-                Purchase, renovate and resell a property.
-                DealLens ranks eligible listings by estimated
-                project ROI.
-              </div>
-
-              <div>
-                <h3 className="font-bold text-slate-900">
-                  Buy & Hold
-                </h3>
-                Purchase a property to generate recurring
-                rental income. Listings are ranked by annual
-                net operating income divided by modeled
-                acquisition and renovation costs.
-              </div>
-
-              <div>
-                <h3 className="font-bold text-slate-900">
-                  Gross spread vs. estimated profit
-                </h3>
-                Gross spread subtracts purchase and renovation
-                costs from resale value. Estimated profit also
-                deducts selling, closing and holding expenses.
-              </div>
-
-              <div>
-                <h3 className="font-bold text-slate-900">
-                  Recommendation eligibility
-                </h3>
-                Only new and active properties with sufficient
-                financial data and positive modeled returns are
-                recommended.
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+{showGuide && (
+  <InvestmentGuide
+    onClose={() => setShowGuide(false)}
+  />
+)}
     </div>
   );
 }
