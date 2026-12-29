@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Search,
@@ -36,6 +36,11 @@ import {
   formatCurrency,
   formatPercent,
 } from "@/lib/formatters";
+import {
+  loadShortlist,
+  addToShortlist,
+  removeFromShortlist,
+} from "@/lib/supabase/shortlist";
 
 export default function Dashboard() {
   const [strategy, setStrategy] =
@@ -57,6 +62,50 @@ export default function Dashboard() {
   const [showGuide, setShowGuide] = useState(false);
 
   const [message, setMessage] = useState("");
+  const [shortlistLoading, setShortlistLoading] =
+  useState(true);
+
+const [isSaving, setIsSaving] =
+  useState(false);
+
+const savingRef = useRef(false);
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function initializeShortlist() {
+    try {
+      const items = await loadShortlist();
+
+      if (!cancelled) {
+        setShortlist(
+          items.map((item) => item.property_id)
+        );
+      }
+    } catch (error) {
+      console.error(
+        "Failed to load shortlist:",
+        error
+      );
+
+      if (!cancelled) {
+        setMessage(
+          "Could not load your shortlist. Please refresh and try again."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setShortlistLoading(false);
+      }
+    }
+  }
+
+  initializeShortlist();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   const cities = [
     ...new Set(properties.map((property) => property.city)),
@@ -92,23 +141,56 @@ export default function Dashboard() {
       )
     : filteredProperties;
 
-  function toggleShortlist(id: string) {
-    if (shortlist.includes(id)) {
-      setShortlist(shortlist.filter((item) => item !== id));
-      setMessage("Property removed from shortlist.");
-      return;
-    }
-
-    if (shortlist.length >= 3) {
-      setMessage(
-        "Your shortlist is full. Remove a property to add another."
-      );
-      return;
-    }
-
-    setShortlist([...shortlist, id]);
-    setMessage("Property added to shortlist.");
+ async function toggleShortlist(id: string) {
+  if (
+    shortlistLoading ||
+    isSaving ||
+    savingRef.current
+  ) {
+    return;
   }
+
+  const isAlreadySaved = shortlist.includes(id);
+
+  if (!isAlreadySaved && shortlist.length >= 3) {
+    setMessage(
+      "Your shortlist is full. Remove a property to add another."
+    );
+    return;
+  }
+
+  savingRef.current = true;
+  setIsSaving(true);
+
+  try {
+    if (isAlreadySaved) {
+      await removeFromShortlist(id);
+    } else {
+      await addToShortlist(id);
+    }
+
+    const updatedItems = await loadShortlist();
+
+    setShortlist(
+      updatedItems.map((item) => item.property_id)
+    );
+
+    setMessage(
+      isAlreadySaved
+        ? "Property removed from shortlist."
+        : "Property saved successfully."
+    );
+  } catch (error) {
+    console.error("Shortlist update failed:", error);
+
+    setMessage(
+      "Could not confirm your shortlist update. Please refresh and try again."
+    );
+  } finally {
+    savingRef.current = false;
+    setIsSaving(false);
+  }
+}
 
   function resetFilters() {
     setSearch("");
@@ -282,6 +364,18 @@ export default function Dashboard() {
         )}
 
         {/* Notification */}
+        {(shortlistLoading || isSaving) && (
+  <div
+    role="status"
+    className="mt-5 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800"
+  >
+    <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-700" />
+
+    {shortlistLoading
+      ? "Loading your saved properties..."
+      : "Updating your shortlist..."}
+  </div>
+)}
 
         {message && (
           <div
